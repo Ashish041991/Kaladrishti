@@ -1,6 +1,6 @@
 # 🛡️ Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield
 
-[![Live App](https://shields.io)](https://streamlit.app)
+[![Live App](https://img.shields.io/badge/Streamlit-Live_App-FF4B4B\.svg)](https://streamlit.app)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
