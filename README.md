@@ -1,6 +1,6 @@
----
+﻿---
 title: Project KALADRISHTI
-emoji: 🛡️
+emoji: ðŸ›¡ï¸
 colorFrom: green
 colorTo: blue
 sdk: streamlit
@@ -10,9 +10,11 @@ pinned: false
 license: mit
 ---
 
-# 🛡️ Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield
+[![Open in Streamlit](https://streamlit.io)](https://kaladrishti-6xguwawll2pkhigsrfkudx.streamlit.app/)
 
-[![Hugging Face Spaces](https://img.shields.io/badge/🤗%20Hugging%20Face-Spaces%20CPU-yellow.svg)](https://huggingface.co/spaces)
+# ðŸ›¡ï¸ Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield
+
+[![Hugging Face Spaces](https://img.shields.io/badge/ðŸ¤—%20Hugging%20Face-Spaces%20CPU-yellow.svg)](https://huggingface.co/spaces)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
@@ -20,7 +22,7 @@ license: mit
 
 ---
 
-## 🏛️ System Architecture
+## ðŸ›ï¸ System Architecture
 
 ```text
                                +-----------------------------+
@@ -73,10 +75,10 @@ license: mit
 
 ---
 
-## 🔬 Core Innovations & Engineering Highlights
+## ðŸ”¬ Core Innovations & Engineering Highlights
 
 ### 1. Zero-Leakage Chronological Quarantining
-- **Training Partition (2021–2025):** 999 incidents used for model optimization, hyperparameter tuning, and teacher forcing.
+- **Training Partition (2021â€“2025):** 999 incidents used for model optimization, hyperparameter tuning, and teacher forcing.
 - **Test Partition (2026):** 7 incidents strictly quarantined from all training, loss computation, and threshold fitting. Used exclusively for autonomous out-of-sample validation.
 
 ### 2. Strategy B Alphanumeric Tokenization with Zero-Day Fallback
@@ -106,30 +108,30 @@ Constructs an enriched feature representation $X_2 \in \mathbb{R}^{88} = [X_1 (4
 
 ---
 
-## 📁 Repository Structure
+## ðŸ“ Repository Structure
 
 ```text
 KalaDrishti/
-├── .streamlit/
-│   └── config.toml             # Custom dark cyber-defense shield UI theme
-├── artifacts/                  # Serialized PyTorch checkpoints & vocabularies
-│   ├── kaladrishti_phase2_artifacts.pt
-│   ├── stage1_kaladrishti_best.pt
-│   ├── phase4_routed_outputs.pt
-│   └── kaladrishti_stage2_final.pt
-├── src/
-│   ├── __init__.py             # Public API exports
-│   ├── models.py               # PyTorch Stage1MultiTaskNet & Stage2ForecastEngine
-│   └── inference.py            # High-performance CPU pipeline & GMM routing logic
-├── app.py                      # Multi-tab Streamlit dashboard application
-├── requirements.txt            # Minimal, CPU-pinned wheel dependencies
-├── test_smoke.py               # Automated pipeline validation test suite
-└── README.md                   # System documentation & deployment specifications
+â”œâ”€â”€ .streamlit/
+â”‚   â””â”€â”€ config.toml             # Custom dark cyber-defense shield UI theme
+â”œâ”€â”€ artifacts/                  # Serialized PyTorch checkpoints & vocabularies
+â”‚   â”œâ”€â”€ kaladrishti_phase2_artifacts.pt
+â”‚   â”œâ”€â”€ stage1_kaladrishti_best.pt
+â”‚   â”œâ”€â”€ phase4_routed_outputs.pt
+â”‚   â””â”€â”€ kaladrishti_stage2_final.pt
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ __init__.py             # Public API exports
+â”‚   â”œâ”€â”€ models.py               # PyTorch Stage1MultiTaskNet & Stage2ForecastEngine
+â”‚   â””â”€â”€ inference.py            # High-performance CPU pipeline & GMM routing logic
+â”œâ”€â”€ app.py                      # Multi-tab Streamlit dashboard application
+â”œâ”€â”€ requirements.txt            # Minimal, CPU-pinned wheel dependencies
+â”œâ”€â”€ test_smoke.py               # Automated pipeline validation test suite
+â””â”€â”€ README.md                   # System documentation & deployment specifications
 ```
 
 ---
 
-## 🚀 Quickstart & Local Execution
+## ðŸš€ Quickstart & Local Execution
 
 ### 1. Clone & Set Up Environment
 ```bash
@@ -155,7 +157,7 @@ Open your browser at `http://localhost:8501`.
 
 ---
 
-## 🌐 Deploying to Hugging Face Spaces (CPU Tier)
+## ðŸŒ Deploying to Hugging Face Spaces (CPU Tier)
 
 1. Create a new Space on [Hugging Face Spaces](https://huggingface.co/new-space):
    - **Space SDK:** Streamlit
@@ -169,12 +171,13 @@ Open your browser at `http://localhost:8501`.
 
 ---
 
-## 📜 Incident Corpus & Benchmarks
+## ðŸ“œ Incident Corpus & Benchmarks
 
-- **Corpus:** 1,006 validated incidents extracted from the VERIS/VCDB corpus (2021–2026), mapped against 718 MITRE ATT&CK v24.11 techniques and 142,105 NVD CVE records.
+- **Corpus:** 1,006 validated incidents extracted from the VERIS/VCDB corpus (2021â€“2026), mapped against 718 MITRE ATT&CK v24.11 techniques and 142,105 NVD CVE records.
 - **2026 Out-of-Sample Results:** Evaluated autonomously on the quarantined 2026 test set without data leakage.
 
 ---
 
-## 📄 License
+## ðŸ“„ License
 This project is licensed under the [MIT License](LICENSE).
+
