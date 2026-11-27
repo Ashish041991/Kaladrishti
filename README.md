@@ -1,6 +1,6 @@
-[![Live App - Streamlit Cloud](https://shields.io)](https://streamlit.app)
+](https://streamlit.app)
 
-[![Open in Streamlit](https://streamlit.io)](https://kaladrishti-6xguwawll2pkhigsrfkudx.streamlit.app/)
+](https://kaladrishti-6xguwawll2pkhigsrfkudx.streamlit.app/)
 
 # 🛡️ Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield
 
