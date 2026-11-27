@@ -1,8 +1,8 @@
 # 🛡️ Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield
 
-[![Live App](https://shields.io)](https://streamlit.app) ![PyTorch](https://shields.io) [![License: MIT](https://shields.io)](LICENSE)
+[![Live App](https://shields.io)](https://streamlit.app)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-ee4c2c.svg)](https://pytorch.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **Project KALADRISHTI** is an end-to-end, zero-leakage cyber threat intelligence and downstream horizon forecasting engine. Unlike static vulnerability scanners that discard rare zero-day exploits or rely on brittle rules, KALADRISHTI combines **Strategy B dynamic CVE token embeddings**, **Homoscedastic Multi-Task Deep Learning**, **Unsupervised Gaussian Mixture Model (GMM) behavioral routing**, and **Teacher-Forced Dual-Engine Horizon Forecasting** to predict both threat actor attribution and downstream sector/asset vulnerability across unseen future timelines.
 
