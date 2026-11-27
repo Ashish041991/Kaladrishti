@@ -1,0 +1,39 @@
+# Python bytecode & runtime caches
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Virtual environments
+venv/
+.venv/
+.virtualenv/
+env/
+
+# Data isolation & Raw corpus (prevents >50MB files from staging)
+data/
+saved models/
+saved_models/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Explicit inclusion whitelist for deployment artifacts & modules
+!artifacts/
+!artifacts/**
+!.streamlit/
+!.streamlit/**
+!src/
+!src/**
+!notebooks/
+!notebooks/**
+!app.py
+!test_smoke.py
+!requirements.txt
+!README.md
+!workflow.md
+!Project Report.txt
+
+!LICENSE

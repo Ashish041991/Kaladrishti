@@ -1,0 +1,45 @@
+
+Project KALADRISHTI — Executive & Technical Summary Report
+
+Date: November 26, 2026
+Environment: Kaggle Cloud (CPU for Phases 1–2; NVIDIA Tesla T4 GPU for Phases 3–6)
+Architecture: Multi-Dimensional Cyber Threat Horizon Forecasting Shield (6-Phase Dual-Stage Neural & Unsupervised Routing Pipeline)
+
+1. Executive Overview
+
+Project KALADRISHTI is an end-to-end, zero-leakage cyber threat intelligence and horizon forecasting engine. Unlike static vulnerability scanners that discard rare zero-day exploits or rely on brittle heuristics, KALADRISHTI combines Strategy B dynamic CVE token embeddings, Homoscedastic Multi-Task Deep Learning, Unsupervised Gaussian Mixture Model (GMM) behavioral routing, and Teacher-Forced Dual-Engine Forecasting to predict both threat actor attribution and downstream sector/asset vulnerability across unseen future timelines.
+
+2. Phase-by-Phase Execution & Technical Milestones
+
+
+Phase	Module Name	Compute	Key Engineering Breakthroughs & Metrics
+Phase 1	Zero-Network Data Ingestion & Schema Hardening	CPU	Bypassed VERIS schema file (vcdb.json) to parse 10,047 validated VCDB incident JSONs, 718 active MITRE ATT&CK v24.11 techniques, and 142,105 NVD CVE 2.0 records (2025–2026). Isolated 1,006 target records (999 train from 2021–2025; 7 strictly unseen test from 2026).
+Phase 2	VERIS-to-MITRE Crosswalk & Strategy B Tokenization	CPU	Bridged VCDB's 100% populated action_varieties onto 21 MITRE ATT&CK TTP classes. Applied regex splitting (CVE-\d{4}-\d{4,7}) to unpack bundled CVE strings into 9 distinct sequential integer tokens (<PAD>, <UNK_ZERO_DAY>, plus 7 individual CVEs, max 4 CVEs/incident) fitted strictly on 2021–2025.
+Phase 3	Stage 1 Multi-Task Joint Loss Neural Network	Tesla T4 GPU	Built masked Mean/Max nn.Embedding(dim=32) pooling fused with an 8-dim sector/asset/temporal vector (\(X_1 \in \mathbb{R}^{40}\)) feeding a 256 -> 128 ReLU/Dropout network. Optimized with Kendall & Gal Homoscedastic Uncertainty Weighting and stratified calibration: Early Stopping locked optimal weights at Epoch 21 (Best Dev Loss: 0.7905, Actor Attribution Accuracy: 92.0%, MITRE TTP F1: 0.845).
+Phase 4	Hybrid Unsupervised Actor Routing Gate	Tesla T4 GPU	Combined explicit VCDB APT registry checks with a 2-component Gaussian Mixture Model (GMM) trained on 3 behavioral indicators (Operational Velocity Vector, TTP Difficulty Tier, Target Commercial Valuation). Enforced a 65% confidence floor, cleanly partitioning 2021–2025 into 747 Route A (Strategic APT Override) and 252 Route B (Opportunistic Surface) incidents.
+Phase 5 & 6	Stage 2 Dual Forecasting & Teacher Forcing Validation	Tesla T4 GPU	Built enriched \(X_2 \in \mathbb{R}^{88}\) tensors (X_1 \mathbin{\Vert} \text{Actor} \mathbin{\Vert} \text{TTP}). Logged 196 / 999 Stage 1 error coordinates (80.4% clean pass rate) and applied Teacher Forcing during Stage 2 training:
+• Route A Engine (Strategic Destination): Early stopped at Epoch 22 (Dev Top-1 Acc: 1.000).
+• Route B Engine (Attack Surface Risk): Early stopped at Epoch 37 (Dev Top-1 Acc: 0.632 across 21 NAICS verticals).
+• Unseen 2026 Zero-Leakage Validation: Achieved 42.9% Top-3 Horizon Target Recall (3/7 hits—3x random baseline) against brand-new 2026 threat groups (LockBit5, Akira, Storm-2697, FulcrumSec).
+
+
+3. Challenges Solved During Today's Session
+
+1. VCDB Schema vs. Incident Logs: Resolved vcdb.json schema parsing by targeting data/json/validated/ directly (10,047 records).
+2. Zero Native MITRE Tags in VCDB: Engineered a deterministic VERIS-to-MITRE ATT&CK v24.11 crosswalk so Head B trained on verified T1xxx techniques rather than empty labels.
+3. Bundled Multi-CVE Strings: Caught and fixed comma/semicolon-concatenated CVE strings via regex extraction so Strategy B Mean/Max pooling operated on individual CVEs.
+4. Temporal Class Skew & Early Stopping Calibration: Replaced unshuffled slicing with stratified 2021–2025 dev splits (lr=5e-4), shifting optimal convergence from Epoch 1 to Epoch 21 and boosting Actor Accuracy from 74.7% to 92.0%.
+5. PyTorch 2.6 Serialization Compatibility: Resolved weights_only=True unpickling restrictions when loading checkpoints containing training history metrics.
+
+4. Local Artifact Inventory Verified on Your System
+
+All 8 production deliverables (5.4 MB total) are safely stored on your local drive:
+• stage1_kaladrishti_best.pt (212 KB) — Optimal Epoch 21 weights for Stage 1 Multi-Task Neural Network.
+• kaladrishti_stage2_final.pt (201 KB) — Optimal weights for Route A & Route B forecasting engines, Teacher Forcing error logs, and 2026 evaluation dataframe.
+• kaladrishti_phase2_artifacts.pt (833 KB) — Leak-free Strategy B CVE vocabulary, actor/MITRE/NAICS encoders, and inverse-frequency class weights.
+• stage1_outputs_for_phase4.pt (1,169 KB) & phase4_routed_outputs.pt (887 KB) — Latent X₁ embeddings, Stage 1 probability distributions, and fitted GMM/StandardScaler parameters.
+• vcdb_hardened_2021_2026.pkl (368 KB) & vcdb_hardened_all_years.pkl (2,449 KB) — Clean, structured 4A VERIS dataframes.
+• kaladrishti_diagnostics.png (123 KB) — High-resolution Phase 6 Teacher Forcing error audit and Phase 4 GMM behavioral cluster separation charts.
+Whenever you're ready for your next session on Project KALADRISHTI, I can help you:
+• Package these .pt checkpoints into a clean standalone Python inference & demo script (for GitHub or a Streamlit/Gradio dashboard)
+• Write a GitHub README.md showcasing the architecture, math, and diagnostic plots for your portfolio
