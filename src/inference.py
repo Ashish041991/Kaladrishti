@@ -218,12 +218,13 @@ class KaladrishtiPipeline:
         ttp_probs_np: np.ndarray,
         vertical_code: str,
         asset_name: str,
+        live_telemetry: Optional[Dict[str, Any]] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Compute the 3D behavioral indicator vector and standard-scaled representation.
         
         Indicators:
-          1. Operational Velocity: Concurrency and multi-action exploit velocity.
-          2. TTP Difficulty Tier: Weighted MITRE ATT&CK capability score.
+          1. Operational Velocity: Concurrency, multi-action exploit velocity, and live weaponization boost.
+          2. TTP Difficulty Tier: Weighted MITRE ATT&CK capability score with live CVSS/KEV elevation.
           3. Commercial Valuation: Strategic vertical + critical infrastructure asset rating.
         """
         cve_vel = float(np.clip(cve_count / 4.0, 0.0, 1.0))
@@ -236,6 +237,25 @@ class KaladrishtiPipeline:
         vert_val = float(HIGH_VALUE_VERTICALS.get(str(vertical_code), 0.40))
         asset_val = 1.0 if str(asset_name).startswith("S -") else 0.50
         commercial_val = float(0.65 * vert_val + 0.35 * asset_val)
+
+        # Behavioral Fingerprinting Override (Project KALADRISHTI v2 Live Shield)
+        if live_telemetry:
+            cvss_score = float(live_telemetry.get("cvss_score", 0.0))
+            attack_vector = str(live_telemetry.get("attack_vector", "")).upper()
+            is_network = attack_vector == "NETWORK"
+            is_cisa_kev = bool(live_telemetry.get("is_cisa_kev", False))
+            cvss_norm = float(np.clip(cvss_score / 10.0, 0.0, 1.0))
+
+            # Active weaponization boost on operational velocity
+            # Enables novel <UNK_ZERO_DAY> CVEs with active KEV exploitation or Network CVSS>=9 to elevate to Route A
+            if is_cisa_kev or (cvss_score >= 9.0 and is_network):
+                op_velocity = float(np.clip(max(op_velocity + 0.50, 0.85), 0.0, 1.0))
+                ttp_difficulty = float(np.clip(max(ttp_difficulty + 0.35, 0.45), 0.0, 1.0))
+            elif cvss_score >= 7.5:
+                weaponization_boost = 0.20 * cvss_norm if is_network else 0.10 * cvss_norm
+                op_velocity = float(np.clip(op_velocity + weaponization_boost, 0.0, 1.0))
+                ttp_boost = 0.15 * cvss_norm
+                ttp_difficulty = float(np.clip(ttp_difficulty + ttp_boost, 0.0, 1.0))
 
         raw_vec = np.array([[op_velocity, ttp_difficulty, commercial_val]], dtype=np.float32)
         scaled_vec = self.scaler.transform(raw_vec)
@@ -251,6 +271,7 @@ class KaladrishtiPipeline:
         action_count: Optional[int] = None,
         month: int = 1,
         top_k: int = 5,
+        live_telemetry: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Execute end-to-end multi-dimensional cyber threat forecasting pipeline.
         
@@ -262,10 +283,11 @@ class KaladrishtiPipeline:
             action_count: Explicit count of combined attack actions/tactics (defaults to len(action_name)).
             month: Incident calendar month (1-12) for cyclical temporal encoding.
             top_k: Number of ranked targets to report.
+            live_telemetry: Optional live CISA KEV / NVD metrics profile for dynamic tradecraft overrides.
             
         Returns:
             Comprehensive dictionary containing Stage 1 attribution, GMM gating,
-            and Stage 2 forecasted targets.
+            Stage 2 forecasted targets, and containment horizon metrics.
         """
         # Resolve action variety inputs
         if isinstance(action_name, list):
@@ -339,20 +361,33 @@ class KaladrishtiPipeline:
             ttp_probs_np=ttp_probs_np,
             vertical_code=str(vertical_code),
             asset_name=str(asset_name),
+            live_telemetry=live_telemetry,
         )
 
         gmm_posteriors = self.gmm.predict_proba(scaled_behav)[0]
         gmm_apt_prob = float(gmm_posteriors[self.apt_cluster_idx])
 
         # Routing decision logic
+        weaponization_override = False
+        if live_telemetry:
+            cvss_val = float(live_telemetry.get("cvss_score", 0.0))
+            is_net = str(live_telemetry.get("attack_vector", "")).upper() == "NETWORK"
+            is_kev = bool(live_telemetry.get("is_cisa_kev", False))
+            if is_kev or (cvss_val >= 9.0 and is_net):
+                weaponization_override = True
+
         if self.is_registry_apt(top_actor_name) and top_actor_conf >= 0.50:
             assigned_route = "Route_A"
             routing_reason = "Primary_Registry_APT"
             route_badge = "High-Consequence Strategic APT (Known Registry)"
         elif gmm_apt_prob >= 0.65:
             assigned_route = "Route_A"
-            routing_reason = "Secondary_GMM_Override_>=65%"
-            route_badge = "High-Consequence Strategic APT (GMM Behavioral Override >= 65%)"
+            if weaponization_override and not self.is_registry_apt(top_actor_name):
+                routing_reason = "Secondary_GMM_Override_>=65% (Live_Weaponization_Elevated)"
+                route_badge = "High-Consequence Strategic Threat (Live Machine-Speed Override >= 65%)"
+            else:
+                routing_reason = "Secondary_GMM_Override_>=65%"
+                route_badge = "High-Consequence Strategic APT (GMM Behavioral Override >= 65%)"
         else:
             assigned_route = "Route_B"
             routing_reason = "Opportunistic_Surface_Route_B"
@@ -393,6 +428,79 @@ class KaladrishtiPipeline:
                 for idx in top_s2_indices
             ]
 
+        # 7. Machine-Speed Containment Clock Assessment (Project KALADRISHTI v2)
+        if live_telemetry:
+            cvss = float(live_telemetry.get("cvss_score", 0.0))
+            is_net = str(live_telemetry.get("attack_vector", "")).upper() == "NETWORK"
+            is_kev = bool(live_telemetry.get("is_cisa_kev", False))
+
+            if is_kev or (cvss >= 9.0 and is_net):
+                containment_level = "CRITICAL"
+                containment_window = "<10 Hours"
+                containment_assessment = "CRITICAL: <10 Hours (Machine-Speed Active Exploitation)"
+                containment_rationale = (
+                    "Active exploitation in the wild (CISA KEV catalog) or critical network RCE vector "
+                    "indicates automated or machine-speed threat planning. Requires immediate incident isolation."
+                )
+            elif cvss >= 7.5:
+                containment_level = "HIGH"
+                containment_window = "24–72 Hours"
+                containment_assessment = "HIGH: 24–72 Hours (Rapid Weaponization Window)"
+                containment_rationale = (
+                    "High CVSS severity indicates elevated exploitability and rapid weaponization potential. "
+                    "Patching or virtual patching required within 24–72 hours."
+                )
+            else:
+                containment_level = "STANDARD"
+                containment_window = "7–15 Days"
+                containment_assessment = "STANDARD: 7–15 Days (Opportunistic Surface)"
+                containment_rationale = (
+                    "Opportunistic surface exposure without active automated weaponization. "
+                    "Standard enterprise vulnerability management patching cycle applies."
+                )
+
+            containment_horizon = {
+                "assessment": containment_assessment,
+                "level": containment_level,
+                "window": containment_window,
+                "rationale": containment_rationale,
+            }
+            behavioral_fingerprint = {
+                "telemetry_source": "Live CISA KEV + NIST NVD 2.0 API" if not live_telemetry.get("is_offline_fallback") else "Curated Offline Threat Profile",
+                "cvss_score": live_telemetry.get("cvss_score"),
+                "cvss_severity": live_telemetry.get("cvss_severity"),
+                "attack_vector": live_telemetry.get("attack_vector"),
+                "is_cisa_kev": is_kev,
+                "kev_ransomware_use": live_telemetry.get("kev_ransomware_use", "None"),
+                "cwe_ids": live_telemetry.get("cwe_ids", []),
+                "mitre_hints": live_telemetry.get("mitre_hints", []),
+                "containment_assessment": containment_assessment,
+                "weaponization_override_applied": (
+                    weaponization_override
+                    and assigned_route == "Route_A"
+                    and any(term in routing_reason for term in ["Elevated", "Override"])
+                ),
+            }
+        else:
+            containment_horizon = {
+                "assessment": "STANDARD: 7–15 Days (Opportunistic Surface)",
+                "level": "STANDARD",
+                "window": "7–15 Days",
+                "rationale": "Static baseline incident evaluation without live CVSS/KEV feed integration.",
+            }
+            behavioral_fingerprint = {
+                "telemetry_source": "Static Baseline (No Live Telemetry)",
+                "cvss_score": None,
+                "cvss_severity": None,
+                "attack_vector": None,
+                "is_cisa_kev": False,
+                "kev_ransomware_use": "None",
+                "cwe_ids": [],
+                "mitre_hints": [],
+                "containment_assessment": "STANDARD: 7–15 Days (Opportunistic Surface)",
+                "weaponization_override_applied": False,
+            }
+
         return {
             "inputs": {
                 "cves_detected": extracted_cves,
@@ -402,6 +510,7 @@ class KaladrishtiPipeline:
                 "asset_name": str(asset_name),
                 "action_name": str(action_name),
                 "month": month,
+                "live_telemetry_provided": bool(live_telemetry),
             },
             "stage1": {
                 "predicted_actor": top_actor_name,
@@ -421,12 +530,15 @@ class KaladrishtiPipeline:
                 "ttp_difficulty_tier": float(raw_behav[0, 1]),
                 "commercial_valuation": float(raw_behav[0, 2]),
                 "scaled_vector": scaled_behav[0].tolist(),
+                "weaponization_override": weaponization_override,
             },
             "stage2": {
                 "x2_shape": list(x2.shape),
                 "forecast_target_type": forecast_target_type,
                 "top_forecasts": forecast_results,
             },
+            "containment_horizon": containment_horizon,
+            "behavioral_fingerprint": behavioral_fingerprint,
         }
 
     def get_benchmarks(self) -> Dict[str, pd.DataFrame]:
@@ -458,6 +570,7 @@ def predict_threat_horizon(
     action_count: Optional[int] = None,
     month: int = 1,
     top_k: int = 5,
+    live_telemetry: Optional[Dict[str, Any]] = None,
     artifacts_dir: str = "artifacts",
 ) -> Dict[str, Any]:
     """Top-level convenience prediction function."""
@@ -470,7 +583,12 @@ def predict_threat_horizon(
         action_count=action_count,
         month=month,
         top_k=top_k,
+        live_telemetry=live_telemetry,
     )
+
+
+# Backward-compatibility alias
+predict_horizon = predict_threat_horizon
 
 
 def get_validation_benchmarks(artifacts_dir: str = "artifacts") -> Dict[str, pd.DataFrame]:

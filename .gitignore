@@ -31,9 +31,14 @@ Thumbs.db
 !notebooks/**
 !app.py
 !test_smoke.py
+!test_live_shield.py
 !requirements.txt
 !README.md
 !workflow.md
 !Project Report.txt
-
 !LICENSE
+
+# Ensure bytecode is never re-included by folder wildcards
+**/__pycache__/
+*.py[cod]
+*$py.class

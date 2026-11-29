@@ -1,6 +1,7 @@
 """Project KALADRISHTI: Multi-Dimensional Cyber Threat Horizon Forecasting Shield.
 
 Production Web Dashboard for GitHub & Hugging Face Spaces (CPU tier).
+Version 2.0: Live Machine-Speed Shield with Real-Time NVD & CISA KEV Integration.
 """
 
 import os
@@ -13,10 +14,18 @@ import plotly.graph_objects as go
 
 from src.inference import (
     load_kaladrishti_pipeline,
+    predict_threat_horizon,
+    predict_horizon,
     get_validation_benchmarks,
     NAICS_DESCRIPTIONS,
     HIGH_TIER_TTPS,
     KaladrishtiPipeline
+)
+from src.live_feeds import (
+    fetch_cisa_kev_catalog,
+    fetch_nvd_cve_details,
+    fetch_recent_nvd_cves,
+    cwe_to_mitre_hints
 )
 
 
@@ -68,6 +77,35 @@ st.markdown("""
         padding: 14px 18px;
         margin: 10px 0;
     }
+    .containment-critical {
+        background: rgba(239, 68, 68, 0.15);
+        border: 2px solid #EF4444;
+        border-radius: 8px;
+        padding: 16px 20px;
+        margin: 14px 0;
+        box-shadow: 0 0 15px rgba(239, 68, 68, 0.25);
+    }
+    .containment-high {
+        background: rgba(245, 158, 11, 0.15);
+        border: 2px solid #F59E0B;
+        border-radius: 8px;
+        padding: 16px 20px;
+        margin: 14px 0;
+    }
+    .containment-std {
+        background: rgba(59, 130, 246, 0.12);
+        border: 1px solid #3B82F6;
+        border-radius: 8px;
+        padding: 16px 20px;
+        margin: 14px 0;
+    }
+    .live-hud-card {
+        background: #0D1526;
+        border: 1px solid #1E293B;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
+    }
     .shield-header {
         font-family: 'Courier New', monospace;
         letter-spacing: 1px;
@@ -87,6 +125,34 @@ st.markdown("""
         border-radius: 4px;
         font-weight: bold;
         font-size: 0.8rem;
+    }
+    .badge-kev-active {
+        background-color: #DC2626;
+        color: white;
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        display: inline-block;
+    }
+    .badge-kev-none {
+        background-color: #1E293B;
+        color: #94A3B8;
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        display: inline-block;
+    }
+    .cwe-pill {
+        background-color: #1E293B;
+        color: #38BDF8;
+        border: 1px solid #334155;
+        padding: 3px 8px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        margin-right: 6px;
+        display: inline-block;
     }
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
@@ -170,35 +236,98 @@ def main():
     st.markdown("""
     <div style="border-bottom: 1px solid #1E293B; padding-bottom: 12px; margin-bottom: 20px;">
         <h1 class="shield-header" style="color: #00FF66; margin-bottom: 4px;">
-            🛡️ PROJECT KALADRISHTI
+            🛡️ PROJECT KALADRISHTI v2.0
         </h1>
         <p style="color: #94A3B8; font-size: 1.05rem; margin: 0;">
-            <strong>Multi-Dimensional Cyber Threat Horizon Forecasting Shield</strong> — 
-            Dual-Stage Multi-Task Attribution, Unsupervised GMM Behavioral Gating & Horizon Forecasting
+            <strong>Live Machine-Speed Cyber Threat Horizon Forecasting Shield</strong> — 
+            Dual-Stage Neural Attribution, CISA KEV & NVD 2.0 Telemetry, Sub-10h Containment Clock & Behavioral Override
         </p>
-        <div style="margin-top: 8px; display: flex; gap: 15px; font-size: 0.85rem; color: #64748B;">
+        <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 15px; font-size: 0.85rem; color: #64748B;">
             <span>⚡ CPU-Optimized Inference</span>
-            <span>🔒 Zero-Leakage 2021–2026 Temporal Holdout</span>
-            <span>🎯 Homoscedastic Multi-Task Loss</span>
-            <span>🧭 Hybrid GMM Routing Gate</span>
+            <span>📡 Live CISA KEV + NIST NVD 2.0</span>
+            <span>⏱️ Machine-Speed Containment Clock (&lt;10h)</span>
+            <span>🧭 Hybrid GMM Routing Gate (&ge;65% Floor)</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # Sidebar: Scenario Parameters
+    # Sidebar: Mode Selector & Telemetry Parameters
     with st.sidebar:
-        st.header("⚡ Scenario Controller")
-        preset_choice = st.selectbox("Load Scenario Preset", list(PRESETS.keys()), index=0)
-        preset_data = PRESETS[preset_choice]
+        st.header("⚡ Incident Controller")
+
+        mode = st.radio(
+            "Telemetry Input Mode",
+            [
+                "🎯 Curated Presets",
+                "📡 Live CISA KEV / Recent NVD Feed",
+                "🔍 Custom CVE & Live Lookup"
+            ],
+            index=0
+        )
 
         st.markdown("---")
-        st.subheader("Incident Telemetry")
 
-        cve_text = st.text_area(
-            "CVE Identifiers (Space or comma-separated)",
-            value=preset_data["cves"],
-            help="Strategy B tokenizes CVEs with regex (CVE-YYYY-NNNN+). Any unindexed or future vulnerability maps to <UNK_ZERO_DAY>."
-        )
+        cve_text = ""
+        live_telemetry_obj = None
+        enable_live_feed = True
+
+        if mode == "🎯 Curated Presets":
+            preset_choice = st.selectbox("Load Scenario Preset", list(PRESETS.keys()), index=0)
+            preset_data = PRESETS[preset_choice]
+            cve_text = preset_data["cves"]
+            def_vertical = preset_data["vertical"]
+            def_asset = preset_data["asset"]
+            def_actions = preset_data["actions"]
+            def_count = preset_data["action_count"]
+            def_month = preset_data["month"]
+
+            enable_live_feed = st.checkbox(
+                "Fetch Live NVD & CISA KEV for Preset CVE",
+                value=bool(cve_text),
+                help="Queries NIST NVD 2.0 and CISA KEV live API for CVSS metrics, attack vector, and active weaponization status."
+            )
+
+        elif mode == "📡 Live CISA KEV / Recent NVD Feed":
+            st.subheader("Live Actively Exploited Threats")
+            with st.spinner("Fetching active KEV vulnerabilities..."):
+                recent_cves = fetch_recent_nvd_cves(limit=12)
+
+            feed_options = []
+            for r in recent_cves:
+                cid = r.get("cve_id", "CVE")
+                score = r.get("cvss_score", 7.5)
+                desc = r.get("description", "")[:50] + "..." if len(r.get("description", "")) > 50 else r.get("description", "")
+                feed_options.append(f"{cid} (CVSS {score} | {desc})")
+
+            selected_feed = st.selectbox("Select Actively Exploited CVE", feed_options, index=0)
+            selected_cve_id = selected_feed.split(" ")[0]
+            cve_text = selected_cve_id
+
+            # Smart defaults based on vulnerability
+            def_vertical = "51" if "PAN-OS" in selected_feed or "MOVEit" not in selected_feed else "52"
+            def_asset = "S - Web application"
+            def_actions = ["hacking", "malware"]
+            def_count = 3
+            def_month = 6
+            enable_live_feed = True
+
+        else:  # Custom CVE & Live Lookup
+            st.subheader("Custom Telemetry & CVE Target")
+            cve_text = st.text_input(
+                "Target CVE ID(s)",
+                value="CVE-2024-3400",
+                help="Enter any CVE ID (e.g. CVE-2024-3400, CVE-2023-34362, or unindexed zero-day CVE-2026-99999)."
+            )
+            enable_live_feed = st.checkbox("Fetch Live NVD & CISA KEV Telemetry", value=True)
+            def_vertical = "52"
+            def_asset = "S - Web application"
+            def_actions = ["hacking"]
+            def_count = 2
+            def_month = 11
+
+        # Incident Context Form
+        st.markdown("---")
+        st.subheader("Incident Demographics")
 
         # Highlight detected CVEs
         extracted_cves = re.findall(r"CVE-\d{4}-\d{4,7}", cve_text, re.IGNORECASE)
@@ -210,19 +339,19 @@ def main():
         # Victim Vertical (NAICS)
         vertical_options = list(pipeline.vertical_vocab.keys())
         vertical_labels = [f"{v} — {NAICS_DESCRIPTIONS.get(v, 'Other')}" for v in vertical_options]
-        default_vert_idx = vertical_options.index(preset_data["vertical"]) if preset_data["vertical"] in vertical_options else 0
+        default_vert_idx = vertical_options.index(def_vertical) if def_vertical in vertical_options else 0
         selected_vert_label = st.selectbox("Victim Industry Vertical (NAICS)", vertical_labels, index=default_vert_idx)
         selected_vertical = selected_vert_label.split(" — ")[0]
 
         # Compromised Initial Asset
         asset_options = list(pipeline.asset_vocab.keys())
-        default_asset_idx = asset_options.index(preset_data["asset"]) if preset_data["asset"] in asset_options else 0
+        default_asset_idx = asset_options.index(def_asset) if def_asset in asset_options else 0
         selected_asset = st.selectbox("Compromised Asset Class", asset_options, index=default_asset_idx)
 
         # Action varieties
         action_options = list(pipeline.action_vocab.keys())
-        default_actions = [a for a in preset_data["actions"] if a in action_options]
-        selected_actions = st.multiselect("Action Varieties Involved", action_options, default=default_actions if default_actions else ["hacking"])
+        default_actions_clean = [a for a in def_actions if a in action_options]
+        selected_actions = st.multiselect("Action Varieties Involved", action_options, default=default_actions_clean if default_actions_clean else ["hacking"])
         if not selected_actions:
             selected_actions = ["hacking"]
 
@@ -231,14 +360,20 @@ def main():
             "Multi-Action Operational Depth",
             min_value=1,
             max_value=5,
-            value=preset_data["action_count"],
+            value=def_count,
             help="Represents incident attack chain complexity (e.g. initial access + malware drop + privilege escalation)."
         )
 
         # Month slider
-        month = st.slider("Incident Calendar Month", min_value=1, max_value=12, value=preset_data["month"])
+        month = st.slider("Incident Calendar Month", min_value=1, max_value=12, value=def_month)
 
         execute_btn = st.button("🚀 Run KALADRISHTI Shield", type="primary", **CONTAINER_WIDTH)
+
+    # Fetch live telemetry if enabled and CVE is detected
+    if enable_live_feed and extracted_cves:
+        primary_cve = extracted_cves[0]
+        with st.spinner(f"Querying CISA KEV & NIST NVD for {primary_cve}..."):
+            live_telemetry_obj = fetch_nvd_cve_details(primary_cve)
 
     # Run Prediction
     prediction = pipeline.predict(
@@ -248,7 +383,8 @@ def main():
         action_name=selected_actions,
         action_count=action_count,
         month=month,
-        top_k=5
+        top_k=5,
+        live_telemetry=live_telemetry_obj
     )
 
     # Main Tabs
@@ -260,6 +396,92 @@ def main():
     ])
 
     with tab1:
+        # Live Telemetry HUD Banner (if live telemetry was fetched)
+        if live_telemetry_obj:
+            cvss = live_telemetry_obj.get("cvss_score", 7.5)
+            severity = live_telemetry_obj.get("cvss_severity", "HIGH")
+            vector = live_telemetry_obj.get("attack_vector", "NETWORK")
+            is_kev = live_telemetry_obj.get("is_cisa_kev", False)
+            ransomware = live_telemetry_obj.get("kev_ransomware_use", "None")
+            cwes = live_telemetry_obj.get("cwe_ids", [])
+            mitre_hints = live_telemetry_obj.get("mitre_hints", [])
+
+            hud_border = "#EF4444" if (is_kev or cvss >= 9.0) else ("#F59E0B" if cvss >= 7.5 else "#3B82F6")
+            st.markdown(f"""
+            <div class="live-hud-card" style="border-left: 5px solid {hud_border};">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div>
+                        <strong style="color: #00FF66; font-size: 1.05rem;">📡 LIVE THREAT INTELLIGENCE HUD:</strong> 
+                        <span style="color: #E2E8F0; font-weight: bold; margin-left: 6px;">{live_telemetry_obj.get('cve_id')}</span>
+                        <span style="color: #64748B; font-size: 0.85rem; margin-left: 8px;">(Source: {prediction['behavioral_fingerprint']['telemetry_source']})</span>
+                    </div>
+                    <div>
+                        {'<span class="badge-kev-active">🚨 CISA KEV ACTIVE</span>' if is_kev else '<span class="badge-kev-none">✓ Not in CISA KEV</span>'}
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px;">
+                    <div>
+                        <small style="color: #94A3B8;">CVSS BASE METRIC:</small><br>
+                        <strong style="color: {'#EF4444' if cvss>=9.0 else ('#F59E0B' if cvss>=7.0 else '#38BDF8')}; font-size: 1.1rem;">
+                            {cvss} {severity}
+                        </strong>
+                    </div>
+                    <div>
+                        <small style="color: #94A3B8;">EXPLOIT ATTACK VECTOR:</small><br>
+                        <strong style="color: #E2E8F0; font-size: 1.05rem;">🌐 {vector}</strong>
+                    </div>
+                    <div>
+                        <small style="color: #94A3B8;">RANSOMWARE EXTORTION USE:</small><br>
+                        <strong style="color: {'#EF4444' if ransomware != 'None' else '#94A3B8'}; font-size: 1.05rem;">
+                            {ransomware}
+                        </strong>
+                    </div>
+                    <div>
+                        <small style="color: #94A3B8;">WEAKNESS ENUMERATIONS:</small><br>
+                        {''.join([f'<span class="cwe-pill">{c}</span>' for c in cwes]) if cwes else '<span style="color: #64748B;">None</span>'}
+                    </div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        # Machine-Speed Containment Clock & Behavioral Override Card
+        ch = prediction.get("containment_horizon", {})
+        clevel = ch.get("level", "STANDARD")
+        cwindow = ch.get("window", "7–15 Days")
+        cassess = ch.get("assessment", "")
+        crationale = ch.get("rationale", "")
+        assigned_route = prediction.get("gmm_routing", {}).get("assigned_route", "")
+        routing_reason = prediction.get("gmm_routing", {}).get("routing_reason", "")
+        override_active = (
+            assigned_route == "Route_A"
+            and any(term in routing_reason for term in ["Elevated", "Override"])
+        )
+
+        containment_class = "containment-critical" if clevel == "CRITICAL" else ("containment-high" if clevel == "HIGH" else "containment-std")
+        containment_color = "#EF4444" if clevel == "CRITICAL" else ("#F59E0B" if clevel == "HIGH" else "#3B82F6")
+
+        st.markdown(f"""
+        <div class="{containment_class}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <h3 style="color: {containment_color}; margin: 0; font-family: 'Courier New', monospace;">
+                    ⏱️ CONTAINMENT HORIZON CLOCK: {cwindow.upper()}
+                </h3>
+                <span style="background: {containment_color}; color: white; padding: 3px 10px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">
+                    {clevel} PRIORITY
+                </span>
+            </div>
+            <p style="color: #E2E8F0; margin: 4px 0 8px 0; font-size: 0.95rem;">
+                <strong>Tactical Window:</strong> {cassess}
+            </p>
+            <p style="color: #94A3B8; margin: 0; font-size: 0.88rem;">
+                <strong>Containment Directive:</strong> {crationale}
+            </p>
+            {'''<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(239,68,68,0.4); color: #FCA5A5; font-size: 0.85rem;">
+                ⚡ <strong>Behavioral Fingerprint Override Active:</strong> Live weaponization velocity elevated this incident from baseline surface scanning directly into <strong>Route A Strategic Tradecraft Routing</strong>.
+            </div>''' if override_active else ''}
+        </div>
+        """, unsafe_allow_html=True)
+
         # Top Metric Banner
         m_col1, m_col2, m_col3, m_col4 = st.columns(4)
         with m_col1:
@@ -289,7 +511,7 @@ def main():
                     <strong>GMM APT Score:</strong> {apt_p:.1%} (>= 65% Confidence Override Floor)
                 </p>
                 <p style="margin: 0; color: #94A3B8; font-size: 0.9rem;">
-                    <strong>Operational Directive:</strong> Incident exhibits high-velocity multi-exploit concurrency, high-tier persistence/privilege-escalation TTPs, or high-value infrastructure targeting. Delegated to <strong>Route A Engine</strong> to forecast downstream <em>Strategic Asset Compromise Targets</em>.
+                    <strong>Operational Directive:</strong> Incident exhibits high-velocity multi-exploit concurrency, high-tier persistence/privilege-escalation TTPs, or active KEV weaponization. Delegated to <strong>Route A Engine</strong> to forecast downstream <em>Strategic Asset Compromise Targets</em>.
                 </p>
             </div>
             """, unsafe_allow_html=True)
@@ -310,14 +532,14 @@ def main():
         # 3D Behavioral Features Visualizer
         b_col1, b_col2 = st.columns([1, 1])
         with b_col1:
-            st.markdown("##### 3D Behavioral Gating Indicators")
+            st.markdown("##### 3D Behavioral Gating Indicators (Scaled)")
             behav_df = pd.DataFrame({
                 "Indicator": [
-                    "Operational Velocity (CVE + Multi-Action)",
+                    "Operational Velocity (Live Boosted)",
                     "TTP Difficulty Tier (Weighted ATT&CK)",
                     "Commercial Asset Valuation"
                 ],
-                "Raw Value": [
+                "Value": [
                     prediction["gmm_routing"]["operational_velocity"],
                     prediction["gmm_routing"]["ttp_difficulty_tier"],
                     prediction["gmm_routing"]["commercial_valuation"]
@@ -325,10 +547,10 @@ def main():
             })
             fig_behav = px.bar(
                 behav_df,
-                x="Raw Value",
+                x="Value",
                 y="Indicator",
                 orientation="h",
-                color="Raw Value",
+                color="Value",
                 color_continuous_scale="Viridis",
                 range_x=[0, 1.0],
                 text_auto=".2f"
@@ -413,11 +635,18 @@ def main():
             st.plotly_chart(fig_actor, **CONTAINER_WIDTH)
 
         with s1_col2:
-            st.markdown("##### Activated MITRE ATT&CK Techniques (v24.11)")
+            st.markdown("##### Activated MITRE ATT&CK Techniques (Neural + Live Weakness Mapped)")
             ttps = prediction["stage1"]["active_ttps"]
             ttp_df = pd.DataFrame(ttps[:8])
             ttp_df["Confidence (%)"] = (ttp_df["probability"] * 100).round(1)
-            ttp_df["Label"] = ttp_df["technique_id"] + " — " + ttp_df["technique_name"]
+
+            # Cross-reference live weakness mapped hints
+            live_hints_ids = {h["technique_id"] for h in prediction["behavioral_fingerprint"].get("mitre_hints", [])}
+            ttp_df["Live_CWE_Match"] = ttp_df["technique_id"].isin(live_hints_ids)
+            ttp_df["Label"] = ttp_df.apply(
+                lambda r: f"⚡ {r['technique_id']} — {r['technique_name']} [Live CWE]" if r["Live_CWE_Match"] else f"{r['technique_id']} — {r['technique_name']}",
+                axis=1
+            )
 
             fig_ttp = px.bar(
                 ttp_df,
@@ -438,7 +667,7 @@ def main():
                 margin=dict(l=10, r=10, t=10, b=10)
             )
             st.plotly_chart(fig_ttp, **CONTAINER_WIDTH)
-            st.caption("🔴 Red: High-Tier TTP (Persistence/PrivEsc/C2) | 🔵 Blue: Standard Exploitation Technique")
+            st.caption("🔴 Red: High-Tier TTP (Persistence/PrivEsc/C2) | 🔵 Blue: Standard Exploitation | ⚡ Live CWE: Deterministic NVD Match")
 
     # Tab 2: 2026 Temporal Evaluation Benchmarks
     with tab2:
@@ -504,48 +733,59 @@ def main():
 
     # Tab 4: System Architecture & Specs
     with tab4:
-        st.subheader("📐 System Architecture & Specifications")
+        st.subheader("📐 System Architecture & v2.0 Specifications")
         st.markdown(r"""
-        ### End-to-End 6-Phase Pipeline Specification
+        ### End-to-End Live Machine-Speed Shield Architecture
 
         ```text
-        [Raw Telemetry] -> [Phase 1: VCDB & MITRE & NVD Parsing]
-                                    |
-                                    v
-                           [Phase 2: Strategy B Tokenization]
-                             (pad=0, unk_zero_day=1, max_len=8)
-                                    |
-                                    v
-                           [Phase 3: Stage 1 Multi-Task Net]
-                             - cve_emb (32) + Context (8) = X1 (40)
-                             - Shared Dense (256 -> 128)
-                             - Homoscedastic Loss (Actor Logits + MITRE Logits)
-                                    |
-                                    v
-                           [Phase 4: Hybrid GMM Routing Gate]
-                             - Primary Gate: VCDB Nation-State APT Registry (>= 50% conf)
-                             - Secondary Gate: 3D Behavioral Indicators (Op Velocity, TTP Tier, Commercial Val)
-                             - GMM Posterior Prob >= 65% Floor
-                                    |
-                    +---------------+---------------+
-                    |                               |
-                    v                               v
-             [ROUTE A ENGINE]                [ROUTE B ENGINE]
-          (Strategic APT Targets)        (Opportunistic Attack Surface)
-          X2 in R^88 -> 21 Assets        X2 in R^88 -> 21 Verticals
+        [Live Threat Telemetry]                     [Historical Incident Corpus]
+        (CISA KEV + NIST NVD 2.0)                   (VCDB, MITRE ATT&CK, NVD CVE)
+                    |                                             |
+                    v                                             v
+        [Live Metrics & CWE Extraction]            [Phase 2: Strategy B Tokenization]
+        (CVSS, Vector, KEV, Ransomware)              (<PAD>=0, <UNK_ZERO_DAY>=1)
+                    |                                             |
+                    |                                             v
+                    |                              [Phase 3: Stage 1 Multi-Task Net]
+                    |                                - cve_emb (32) + Context (8) = X1 (40)
+                    |                                - Dual Heads: Actor (27) + MITRE (21)
+                    |                                             |
+                    +--------------------+------------------------+
+                                         |
+                                         v
+                         [Phase 4: Hybrid GMM Routing Gate]
+                           - Primary Gate: VCDB Nation-State Registry (>= 50% conf)
+                           - Dynamic Behavioral Fingerprinting:
+                             Live CVSS & KEV boosts Velocity & TTP Difficulty
+                           - Secondary Floor: GMM APT Posterior >= 65%
+                                         |
+                         +---------------+---------------+
+                         |                               |
+                         v                               v
+                  [ROUTE A ENGINE]                [ROUTE B ENGINE]
+               (Strategic APT Targets)        (Opportunistic Attack Surface)
+               X2 in R^88 -> 21 Assets        X2 in R^88 -> 21 Verticals
+                         |                               |
+                         +---------------+---------------+
+                                         |
+                                         v
+                      [Machine-Speed Containment Horizon Clock]
+                       - CRITICAL: <10 Hours (Active KEV or Network CVSS >= 9.0)
+                       - HIGH: 24–72 Hours (CVSS >= 7.5 Rapid Weaponization)
+                       - STANDARD: 7–15 Days (Opportunistic Surface)
         ```
 
-        #### Key Engineering Theorems Implemented:
-        1. **Zero-Leakage Guarantee:** Models trained strictly on $\le 2025$ data. The 2026 test partition is untouched until final evaluation.
-        2. **Strategy B Alphanumeric Embedding:** Eliminates multi-label binarizer sparsity and prevents zero-day dropout. Unindexed CVEs map smoothly to `<UNK_ZERO_DAY>`.
-        3. **Homoscedastic Task Uncertainty Weighting:** Balances the cross-entropy loss of 27-class actor attribution against the binary cross-entropy of 21-label MITRE technique activations automatically via learnable noise parameters $\sigma_1, \sigma_2$.
-        4. **GMM Behavioral Gating (65% Floor):** Prevents sophisticated APT campaigns with novel aliases from slipping through as low-priority automated scans.
+        #### Key v2.0 Engineering Breakthroughs:
+        1. **Live Weaponization Elevation:** By feeding real-time CISA KEV and NVD CVSS metrics into the Phase 4 behavioral extractor, novel `<UNK_ZERO_DAY>` threats with active weaponization are dynamically elevated to Route A strategic defense routing—even before threat actor identity is confirmed.
+        2. **Sub-10h Containment Clock:** Operationalizes AI-accelerated defense timelines, distinguishing automated machine-speed exploits from standard patching cycles.
+        3. **Deterministic CWE-to-MITRE Hints:** Merges deterministic vulnerability taxonomies (CWE) with statistical neural predictions for enhanced explainability.
+        4. **Zero-Retraining Principle:** All v2.0 capabilities are realized purely through architectural telemetry coupling, preserving 100% of the verified weights and zero-leakage training guarantees.
         """)
 
     # Footer
     st.markdown("""
     <div style="border-top: 1px solid #1E293B; margin-top: 40px; padding-top: 15px; text-align: center; color: #64748B; font-size: 0.85rem;">
-        Project KALADRISHTI — Multi-Dimensional Cyber Threat Horizon Forecasting Shield | Developed for GitHub & Hugging Face Spaces
+        Project KALADRISHTI v2.0 — Live Machine-Speed Cyber Threat Horizon Forecasting Shield | Developed for GitHub & Hugging Face Spaces
     </div>
     """, unsafe_allow_html=True)
 
